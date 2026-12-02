@@ -35,12 +35,18 @@ class SablonHTMLTest < Sablon::TestCase
     template = Sablon.template template_path
     context = { 'html:content' => content }
 
-    e = assert_raises(ArgumentError) do
-      template.render_to_file output_path, context
-    end
-    assert_equal "Could not find w:abstractNum definition for style: 'ListNumber'", e.message
+    template.render_to_file output_path, context
 
-    skip 'implement default styles'
+    document, numbering = Zip::File.open(output_path) do |zip|
+      %w[word/document.xml word/numbering.xml].map { |name| Nokogiri::XML(zip.read(name)) }
+    end
+    list_num_ids = document.xpath('//w:p/w:pPr/w:numPr/w:numId/@w:val').map(&:value).uniq
+    refute_empty list_num_ids
+    assert_empty document.xpath('//w:p/w:pPr[w:numPr]/w:pStyle')
+    list_num_ids.each do |num_id|
+      abstract_id = numbering.at_xpath("//w:num[@w:numId='#{num_id}']/w:abstractNumId/@w:val").value
+      assert numbering.at_xpath("//w:abstractNum[@w:abstractNumId='#{abstract_id}']/w:lvl")
+    end
   end
 
   private

@@ -389,6 +389,35 @@ class HTMLConverterTest < Sablon::TestCase
     assert_equal normalize_wordml(expected_output), process(input)
   end
 
+  def test_list_whose_definition_has_no_style_gets_no_paragraph_style
+    input = '<ul><li>Lorem<ul><li>ipsum</li></ul></li></ul>'
+    expected_output = <<-DOCX.strip
+      <w:p>
+        <w:pPr>
+          <w:numPr>
+            <w:ilvl w:val="0" />
+            <w:numId w:val="7" />
+          </w:numPr>
+        </w:pPr>
+        <w:r><w:t xml:space="preserve">Lorem</w:t></w:r>
+      </w:p>
+
+      <w:p>
+        <w:pPr>
+          <w:numPr>
+            <w:ilvl w:val="1" />
+            <w:numId w:val="7" />
+          </w:numPr>
+        </w:pPr>
+        <w:r><w:t xml:space="preserve">ipsum</w:t></w:r>
+      </w:p>
+    DOCX
+    definition = Sablon::DOM::Numbering::Definition.new(7, 7, nil)
+    @template.document.stub(:add_list_definition, definition) do
+      assert_equal normalize_wordml(expected_output), process(input)
+    end
+  end
+
   def test_anchor_tag
     input = '<p><a href="www.github.com">GitHub</a></p>'
     expected_output = <<-DOCX.strip
