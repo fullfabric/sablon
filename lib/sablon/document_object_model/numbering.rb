@@ -22,7 +22,9 @@ module Sablon
         super do
           #
           # adds a list definition to the numbering.xml file, creating the
-          # file first when the template has none
+          # file first when the template has none. The list's items take the
+          # style only when the template defines it: LibreOffice drops the
+          # numbering of a paragraph whose style the template does not define.
           define_method(:add_list_definition) do |style|
             unless @dom[PART_NAME]
               create_entry_if_not_exist(PART_NAME, Numbering.file_template)
@@ -31,7 +33,9 @@ module Sablon
               @dom[rels_name].add_relationship(Type: RELATIONSHIP_TYPE, Target: 'numbering.xml')
               @dom['[Content_Types].xml'].add_override("/#{PART_NAME}", CONTENT_TYPE)
             end
-            @dom[PART_NAME].add_list_definition(style)
+            styles = @zip_contents['word/styles.xml']
+            defined = styles && styles.at_xpath("//w:style[@w:styleId='#{style}']")
+            @dom[PART_NAME].add_list_definition(style, defined ? style : nil)
           end
         end
       end
@@ -56,15 +60,12 @@ module Sablon
         @max_abstract_id = max_attribute_value(selector, 'w:abstractNumId')
       end
 
-      # adds a new list definition for the style and returns it. When the
-      # template has no definition for the style a default one is used, and
-      # the definition has no style: the template does not tie the style to
-      # the list, and LibreOffice drops the numbering of a paragraph whose
-      # style the template does not define.
-      def add_list_definition(style)
-        template_abstract_num = find_abstract_definition(style)
-        abstract_num = template_abstract_num || default_abstract_definition(style)
-        definition = create_definition(template_abstract_num ? style : nil)
+      # adds a new list definition for the style, a copy of the template's or
+      # else the default one, and returns it with the paragraph style its
+      # items take (nil for none)
+      def add_list_definition(style, paragraph_style = style)
+        abstract_num = find_abstract_definition(style) || default_abstract_definition(style)
+        definition = create_definition(paragraph_style)
         #
         # update numbering file with new definitions, in the order the
         # schema gives the children of w:numbering

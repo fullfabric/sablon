@@ -22,9 +22,7 @@ class NumberingTest < Sablon::TestCase
 
     definition = numbering.add_list_definition('ListBullet')
 
-    # The paragraph style is left out: the template does not tie it to this list, and LibreOffice drops the
-    # numbering of a paragraph whose style the template does not define.
-    assert_equal [2, 1, nil], [definition.numid, definition.abstract_id, definition.style]
+    assert_equal [2, 1, 'ListBullet'], [definition.numid, definition.abstract_id, definition.style]
     levels = abstract_num(1).xpath('./w:lvl')
     assert_equal (0..8).map(&:to_s), levels.map { |lvl| lvl['w:ilvl'] }
     assert_equal ['bullet'], levels.map { |lvl| lvl.at_xpath('./w:numFmt/@w:val').value }.uniq
@@ -71,6 +69,15 @@ class NumberingTest < Sablon::TestCase
     assert_equal %w[abstractNum num], element_names
   end
 
+  def test_gives_the_list_the_paragraph_style_it_is_told
+    numbering = numbering_for(toolbar_list)
+
+    definition = numbering.add_list_definition('ListBullet', nil)
+
+    assert_nil definition.style
+    assert_equal 'bullet', abstract_num(definition.abstract_id).at_xpath('./w:lvl/w:numFmt/@w:val').value
+  end
+
   def test_raises_for_a_style_with_no_definition_and_no_default
     numbering = numbering_for(toolbar_list)
 
@@ -86,6 +93,8 @@ class NumberingTest < Sablon::TestCase
     second = model.add_list_definition('ListNumber')
 
     assert_equal [1, 2], [first.numid, second.numid]
+    # LibreOffice drops the numbering of a paragraph whose style the template does not define
+    assert_equal [nil, nil], [first.style, second.style]
     assert_equal %w[abstractNum abstractNum num num], element_names(model.zip_contents['word/numbering.xml'])
     rels = model.zip_contents['word/_rels/document.xml.rels']
     numbering_rels = rels.css('Relationship[Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering"]')
@@ -95,6 +104,16 @@ class NumberingTest < Sablon::TestCase
     overrides = model.zip_contents['[Content_Types].xml'].css('Override[PartName="/word/numbering.xml"]')
     assert_equal ['application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml'],
                  overrides.map { |override| override['ContentType'] }
+  end
+
+  def test_keeps_the_paragraph_style_the_template_defines
+    model = model_for(File.expand_path('../../fixtures/image_template.docx', __FILE__))
+    styles = model.zip_contents['word/styles.xml']
+    styles.root << %(<w:style w:type="paragraph" w:styleId="ListBullet"><w:name w:val="List Bullet"/></w:style>)
+
+    definition = model.add_list_definition('ListBullet')
+
+    assert_equal 'ListBullet', definition.style
   end
 
   private
