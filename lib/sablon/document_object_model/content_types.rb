@@ -30,6 +30,13 @@ module Sablon
         #
         @types << %(<Default Extension="#{extension}" ContentType="#{type}"/>)
       end
+
+      # Adds the content type of a single part, such as /word/numbering.xml
+      def add_override(part_name, type)
+        return unless @types.css(%(Override[PartName="#{part_name}"])).empty?
+        #
+        @types << %(<Override PartName="#{part_name}" ContentType="#{type}"/>)
+      end
     end
   end
 end

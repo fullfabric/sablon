@@ -238,7 +238,7 @@ module Sablon
 
           # set attributes specific to list items
           if @definition
-            child['pStyle'] = @definition.style
+            child['pStyle'] = @definition.style if @definition.style
             child['numId'] = @definition.numid
           end
           child['ilvl'] = child.ancestors(".//#{@list_tag}").length - 1
@@ -275,6 +275,12 @@ module Sablon
           pStyle: node['pStyle'],
           numPr: [{ ilvl: node['ilvl'] }, { numId: node['numId'] }]
         }
+        # an item whose list definition has no style gets none, not the
+        # style its tag is configured with
+        unless node['pStyle']
+          list_props.delete(:pStyle)
+          properties = properties.reject { |key, _| key.to_s == 'pStyle' }
+        end
         properties = properties.merge(list_props)
         super
       end
